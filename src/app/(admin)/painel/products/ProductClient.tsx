@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
-import { Plus, Search, Edit, Trash2, X, Package, Store, Copy } from 'lucide-react'
-import { createProduct, deleteProduct, toggleVitrineVisibility, updateProduct } from '@/actions/product'
+import { useState, useRef, useEffect } from 'react'
+import { Plus, Search, Edit, Trash2, X, Package, Store, Copy, ScanBarcode } from 'lucide-react'
+import { createProduct, deleteProduct, toggleVitrineVisibility, updateProduct, lookupBarcode } from '@/actions/product'
 import ImageUploader from '@/components/ImageUploader'
 
 export default function ProductClient({ 
@@ -22,6 +22,61 @@ export default function ProductClient({
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<any>(null)
   const [search, setSearch] = useState('')
+  const [scanOpen, setScanOpen] = useState(false)
+  const [manualCode, setManualCode] = useState('')
+  const [scanMsg, setScanMsg] = useState('')
+  const [scanBusy, setScanBusy] = useState(false)
+  const [prefill, setPrefill] = useState<any>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+
+  async function handleCode(code: string) {
+    if (scanBusy) return
+    setScanBusy(true)
+    setScanMsg('Buscando produto...')
+    const r = await lookupBarcode(code)
+    setScanBusy(false)
+    if (r.error) { setScanMsg(r.error); return }
+    if (r.existing) {
+      setScanOpen(false)
+      const p = safeProducts.find(x => x.id === r.existing!.id)
+      if (p) setEditingProduct(p)
+      else alert(`Produto já cadastrado: ${r.existing.name}`)
+      return
+    }
+    setPrefill({ barcode: code.replace(/\D/g, ''), ...(r.data || {}), found: !!r.data, source: r.source })
+    setScanOpen(false)
+    setIsModalOpen(true)
+  }
+
+  useEffect(() => {
+    if (!scanOpen) return
+    let stream: MediaStream | null = null
+    let stop = false
+    const Detector = (window as any).BarcodeDetector
+    if (!Detector || !navigator.mediaDevices?.getUserMedia) {
+      setScanMsg('Câmera não suportada neste navegador. Digite o código ou use um leitor USB.')
+      return
+    }
+    ;(async () => {
+      try {
+        const detector = new Detector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] })
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play() }
+        const tick = async () => {
+          if (stop) return
+          try {
+            const codes = videoRef.current ? await detector.detect(videoRef.current) : []
+            if (codes.length) { stop = true; handleCode(codes[0].rawValue); return }
+          } catch {}
+          setTimeout(tick, 300)
+        }
+        tick()
+      } catch {
+        setScanMsg('Não foi possível acessar a câmera. Digite o código ou use um leitor USB.')
+      }
+    })()
+    return () => { stop = true; stream?.getTracks().forEach(t => t.stop()) }
+  }, [scanOpen])
   
   const filtered = safeProducts.filter(p => {
     const nameStr = p?.name || '';
@@ -35,6 +90,7 @@ export default function ProductClient({
   async function handleAdd(formData: FormData) {
     await createProduct(formData)
     setIsModalOpen(false)
+    setPrefill(null)
   }
 
   async function handleEdit(formData: FormData) {
@@ -84,9 +140,16 @@ export default function ProductClient({
             </div>
           )}
         </div>
-        <button className="btn btn-primary" style={{ gap: '8px', whiteSpace: 'nowrap' }} onClick={() => setIsModalOpen(true)}>
-          <Plus size={18} /> Novo Produto
-        </button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          {type !== 'SERVICE' && (
+            <button className="btn btn-outline" style={{ gap: '8px', whiteSpace: 'nowrap' }} onClick={() => { setScanMsg(''); setManualCode(''); setScanOpen(true) }}>
+              <ScanBarcode size={18} /> Escanear
+            </button>
+          )}
+          <button className="btn btn-primary" style={{ gap: '8px', whiteSpace: 'nowrap' }} onClick={() => { setPrefill(null); setIsModalOpen(true) }}>
+            <Plus size={18} /> Novo Produto
+          </button>
+        </div>
       </div>
 
       <div className="card">
@@ -283,6 +346,24 @@ export default function ProductClient({
         </div>
       </div>
 
+      {/* Modal de Leitura de Código de Barras */}
+      {scanOpen && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60 }}>
+          <div className="modal-content">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: '600' }}>Escanear código de barras</h2>
+              <button onClick={() => setScanOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
+            </div>
+            <video ref={videoRef} muted playsInline style={{ width: '100%', borderRadius: '8px', background: '#000', maxHeight: '300px' }} />
+            <form onSubmit={e => { e.preventDefault(); handleCode(manualCode) }} style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
+              <input className="input" autoFocus value={manualCode} onChange={e => setManualCode(e.target.value)} placeholder="Ou digite / use o leitor USB" inputMode="numeric" />
+              <button type="submit" className="btn btn-primary" disabled={scanBusy}>Buscar</button>
+            </form>
+            {scanMsg && <p style={{ marginTop: '12px', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>{scanMsg}</p>}
+          </div>
+        </div>
+      )}
+
       {/* Modal de Cadastro */}
       {isModalOpen && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
@@ -292,8 +373,14 @@ export default function ProductClient({
               <button onClick={() => setIsModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
             </div>
             
-            <form action={handleAdd} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <form key={prefill?.barcode || 'new'} action={handleAdd} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <input type="hidden" name="type" value={type} />
+              <input type="hidden" name="barcode" value={prefill?.barcode || ''} />
+              {prefill && (
+                <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+                  Código {prefill.barcode}: {prefill.found ? `dados preenchidos (${prefill.source}). Confira e informe o preço.` : 'produto não encontrado nas bases, preencha manualmente.'}
+                </p>
+              )}
               
               {type !== 'SERVICE' && (
                 <div>
@@ -305,12 +392,12 @@ export default function ProductClient({
               <div className="grid-responsive-2">
                 <div>
                   <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.875rem', fontWeight: '500' }}>{type === 'SERVICE' ? 'Nome do Serviço *' : 'Nome do Produto *'}</label>
-                  <input name="name" type="text" className="input" required placeholder={type === 'SERVICE' ? "Ex: Troca de Tela" : "Ex: Tela iPhone 11 Original"} />
+                  <input name="name" type="text" className="input" required defaultValue={prefill?.name || ''} placeholder={type === 'SERVICE' ? "Ex: Troca de Tela" : "Ex: Tela iPhone 11 Original"} />
                 </div>
                 {type !== 'SERVICE' && (
                   <div>
                     <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.875rem', fontWeight: '500' }}>Categoria</label>
-                    <input name="category" type="text" className="input" list="category-list" placeholder="Ex: Telas, Capinhas..." />
+                    <input name="category" type="text" className="input" list="category-list" defaultValue={prefill?.category || ''} placeholder="Ex: Telas, Capinhas..." />
                     <datalist id="category-list">
                       {safeCategories.map(c => (
                         <option key={c.id} value={c.name} />
@@ -323,7 +410,7 @@ export default function ProductClient({
               {type !== 'SERVICE' && (
                 <div>
                   <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.875rem', fontWeight: '500' }}>Descrição do Produto</label>
-                  <textarea name="description" className="input" rows={3} placeholder="Descreva os detalhes do produto, como cor, tamanho, armazenamento..." style={{ resize: 'vertical' }}></textarea>
+                  <textarea name="description" className="input" rows={3} defaultValue={prefill?.description || ''} placeholder="Descreva os detalhes do produto, como cor, tamanho, armazenamento..." style={{ resize: 'vertical' }}></textarea>
                 </div>
               )}
               
@@ -335,7 +422,7 @@ export default function ProductClient({
                   </div>
                   <div>
                     <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.875rem', fontWeight: '500' }}>NCM</label>
-                    <input name="ncm" type="text" className="input" placeholder="Ex: 85177010" />
+                    <input name="ncm" type="text" className="input" defaultValue={prefill?.ncm || ''} placeholder="Ex: 85177010" />
                   </div>
                   <div>
                     <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.875rem', fontWeight: '500' }}>Estoque Inicial</label>

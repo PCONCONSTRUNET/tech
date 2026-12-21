@@ -40,6 +40,7 @@ export async function createProduct(formData: FormData) {
   const type = formData.get('type') as string || 'PRODUCT'
   const photos = formData.get('photos') as string || null
   const description = formData.get('description') as string || null
+  const barcode = (formData.get('barcode') as string || '').trim() || null
 
   if (!name) return { error: 'O nome do produto é obrigatório' }
 
@@ -62,6 +63,7 @@ export async function createProduct(formData: FormData) {
         name, 
         description,
         sku, 
+        barcode,
         salePrice, 
         costPrice, 
         stock,
@@ -167,4 +169,75 @@ export async function updateProduct(formData: FormData) {
   } catch (error) {
     return { error: 'Erro ao atualizar produto' }
   }
+}
+
+export type BarcodeLookup = {
+  existing?: { id: string; name: string }
+  data?: { name: string; description: string; category: string; ncm: string }
+  source?: string
+  error?: string
+}
+
+// Busca dados do produto pelo código de barras.
+// Usa a Cosmos (Bluesoft) se COSMOS_TOKEN estiver configurado; senão, Open Food Facts (gratuita, sem chave).
+export async function lookupBarcode(rawCode: string): Promise<BarcodeLookup> {
+  try {
+    await requireRole(['ADMIN', 'VENDEDOR'])
+  } catch (e: any) {
+    return { error: e.message }
+  }
+
+  const code = (rawCode || '').replace(/\D/g, '')
+  if (code.length < 8 || code.length > 14) return { error: 'Código de barras inválido' }
+
+  const existing = await prisma.product.findFirst({
+    where: { barcode: code },
+    select: { id: true, name: true }
+  })
+  if (existing) return { existing }
+
+  const token = process.env.COSMOS_TOKEN
+  if (token) {
+    try {
+      const res = await fetch(`https://api.cosmos.bluesoft.com.br/gtins/${code}.json`, {
+        headers: { 'X-Cosmos-Token': token, 'User-Agent': 'Cosmos-API-Request' },
+        cache: 'no-store'
+      })
+      if (res.ok) {
+        const j = await res.json()
+        if (j?.description) {
+          return {
+            source: 'Cosmos',
+            data: {
+              name: j.description,
+              description: j.brand?.name ? `Marca: ${j.brand.name}` : '',
+              category: j.gpc?.description || '',
+              ncm: j.ncm?.code || ''
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+
+  try {
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json`, { cache: 'no-store' })
+    if (res.ok) {
+      const j = await res.json()
+      const p = j?.product
+      if (j?.status === 1 && p?.product_name) {
+        return {
+          source: 'Open Food Facts',
+          data: {
+            name: [p.product_name, p.quantity].filter(Boolean).join(' '),
+            description: p.brands ? `Marca: ${p.brands}` : '',
+            category: (p.categories || '').split(',')[0]?.trim() || '',
+            ncm: ''
+          }
+        }
+      }
+    }
+  } catch {}
+
+  return { data: undefined }
 }
