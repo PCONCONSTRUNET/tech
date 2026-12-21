@@ -397,9 +397,14 @@ export default function ProductClient({
             </div>
             <div style={{ position: 'relative' }}>
               <video ref={videoRef} muted playsInline style={{ width: '100%', borderRadius: '8px', background: '#000', maxHeight: '300px', objectFit: 'cover' }} />
-              <div style={{ position: 'absolute', left: '10%', right: '10%', top: '35%', bottom: '35%', border: '2px solid rgba(255,255,255,0.9)', borderRadius: '8px', pointerEvents: 'none' }} />
+              <div style={{ position: 'absolute', left: '10%', right: '10%', top: '35%', bottom: '35%', border: '2px solid rgba(255,255,255,0.9)', borderRadius: '8px', pointerEvents: 'none', overflow: 'hidden' }}>
+                {!scanBusy && <div className="scan-laser" />}
+              </div>
             </div>
-            <p style={{ marginTop: '8px', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Deixe o código dentro da moldura, reto e bem iluminado. A leitura é automática.</p>
+            <div style={{ marginTop: '10px' }}>
+              <span className="scan-status">{scanBusy ? 'Buscando produto...' : 'Escaneando...'}</span>
+              <p style={{ marginTop: '4px', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Deixe o código dentro da moldura, reto e bem iluminado. A leitura é automática.</p>
+            </div>
             <label className="btn btn-primary" style={{ marginTop: '12px', cursor: 'pointer', gap: '8px' }}>
               <ScanBarcode size={18} /> Tirar foto do código
               <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={e => { handlePhoto(e.target.files?.[0]); e.target.value = '' }} />
