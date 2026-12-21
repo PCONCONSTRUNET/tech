@@ -48,6 +48,25 @@ export default function ProductClient({
     setIsModalOpen(true)
   }
 
+  // Alternativa que funciona em qualquer celular (inclusive iOS): tirar uma foto do código e decodificar.
+  async function handlePhoto(file?: File | null) {
+    if (!file) return
+    setScanBusy(true)
+    setScanMsg('Lendo a foto...')
+    const url = URL.createObjectURL(file)
+    try {
+      const { BrowserMultiFormatReader } = await import('@zxing/browser')
+      const result = await new BrowserMultiFormatReader().decodeFromImageUrl(url)
+      setScanBusy(false)
+      await handleCode(result.getText())
+    } catch {
+      setScanBusy(false)
+      setScanMsg('Não consegui ler o código nessa foto. Chegue mais perto, com boa luz e o código reto, e tente de novo, ou digite o número.')
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+
   useEffect(() => {
     if (!scanOpen) return
     let stream: MediaStream | null = null
@@ -371,6 +390,10 @@ export default function ProductClient({
               <button onClick={() => setScanOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
             </div>
             <video ref={videoRef} muted playsInline style={{ width: '100%', borderRadius: '8px', background: '#000', maxHeight: '300px' }} />
+            <label className="btn btn-primary" style={{ marginTop: '12px', cursor: 'pointer', gap: '8px' }}>
+              <ScanBarcode size={18} /> Tirar foto do código
+              <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={e => { handlePhoto(e.target.files?.[0]); e.target.value = '' }} />
+            </label>
             <form onSubmit={e => { e.preventDefault(); handleCode(manualCode) }} style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
               <input className="input" autoFocus value={manualCode} onChange={e => setManualCode(e.target.value)} placeholder="Ou digite / use o leitor USB" inputMode="numeric" />
               <button type="submit" className="btn btn-primary" disabled={scanBusy}>Buscar</button>
