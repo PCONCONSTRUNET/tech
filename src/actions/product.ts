@@ -179,7 +179,7 @@ export type BarcodeLookup = {
 }
 
 // Busca dados do produto pelo código de barras.
-// Usa a Cosmos (Bluesoft) se COSMOS_TOKEN estiver configurado; senão, Open Food Facts (gratuita, sem chave).
+// 1) produtos já cadastrados na loja; 2) Cosmos (opcional, só se COSMOS_TOKEN existir); 3) bases gratuitas sem chave.
 export async function lookupBarcode(rawCode: string): Promise<BarcodeLookup> {
   try {
     await requireRole(['ADMIN', 'VENDEDOR'])
@@ -220,18 +220,44 @@ export async function lookupBarcode(rawCode: string): Promise<BarcodeLookup> {
     } catch {}
   }
 
-  try {
-    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json`, { cache: 'no-store' })
-    if (res.ok) {
+  // Open Food Facts / Open Products Facts / Open Beauty Facts (gratuitas, sem chave)
+  for (const [host, label] of [
+    ['world.openfoodfacts.org', 'Open Food Facts'],
+    ['world.openproductsfacts.org', 'Open Products Facts'],
+    ['world.openbeautyfacts.org', 'Open Beauty Facts']
+  ]) {
+    try {
+      const res = await fetch(`https://${host}/api/v2/product/${code}.json`, { cache: 'no-store' })
+      if (!res.ok) continue
       const j = await res.json()
       const p = j?.product
       if (j?.status === 1 && p?.product_name) {
         return {
-          source: 'Open Food Facts',
+          source: label,
           data: {
             name: [p.product_name, p.quantity].filter(Boolean).join(' '),
             description: p.brands ? `Marca: ${p.brands}` : '',
             category: (p.categories || '').split(',')[0]?.trim() || '',
+            ncm: ''
+          }
+        }
+      }
+    } catch {}
+  }
+
+  // UPCitemdb (plano de teste gratuito, sem chave, ~100 consultas/dia; bom para eletrônicos e acessórios)
+  try {
+    const res = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${code}`, { cache: 'no-store' })
+    if (res.ok) {
+      const j = await res.json()
+      const it = j?.items?.[0]
+      if (it?.title) {
+        return {
+          source: 'UPCitemdb',
+          data: {
+            name: it.title,
+            description: it.brand ? `Marca: ${it.brand}` : (it.description || ''),
+            category: (it.category || '').split('>').pop()?.trim() || '',
             ncm: ''
           }
         }
