@@ -258,6 +258,7 @@ body {
   width: 600px;
   max-width: 95vw;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
   overflow-x: hidden;
   padding: var(--spacing-6);
@@ -320,9 +321,31 @@ body {
   .modal-content {
     padding: var(--spacing-4);
     width: 100%;
-    max-width: 100vw;
+    max-width: 100%;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
     border-radius: var(--radius-md);
-    margin: var(--spacing-2);
+    margin: 0;
+  }
+
+  /* Todos os modais (overlay fixo com estilo inline): cabem na tela do celular,
+     respeitam a barra do navegador (dvh) e a área segura do iPhone. */
+  div[style*="position: fixed"][style*="display: flex"][style*="z-index"][style*="background-color: rgba(15, 23, 42"],
+  div[style*="position: fixed"][style*="display: flex"][style*="z-index"][style*="background-color: rgba(0, 0, 0"] {
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) 8px !important;
+    align-items: center !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+
+  div[style*="position: fixed"][style*="display: flex"][style*="z-index"][style*="background-color: rgba(15, 23, 42"] > div,
+  div[style*="position: fixed"][style*="display: flex"][style*="z-index"][style*="background-color: rgba(0, 0, 0"] > div {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(100vh - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
+    border-radius: 12px !important;
+    margin: 0 !important;
   }
 
   .confirm-modal-content {
