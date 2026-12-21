@@ -46,9 +46,9 @@ export default function POSClient({ products }: { products: any[] }) {
   }
 
   return (
-    <div className="grid-responsive-2-1" style={{ gap: '24px', height: 'calc(100vh - 120px)' }}>
+    <div className="grid-responsive-2-1 pos-layout" style={{ gap: '24px', height: 'calc(100vh - 120px)' }}>
       {/* Left side: Products */}
-      <div className="card" style={{ display: 'flex', flexDirection: 'column' }}>
+      <div className="card pos-products" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         <h2 style={{ fontSize: '1.25rem', fontWeight: '700', marginBottom: '16px' }}>Produtos em Estoque</h2>
         <div style={{ position: 'relative', marginBottom: '24px' }}>
           <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
@@ -100,7 +100,7 @@ export default function POSClient({ products }: { products: any[] }) {
       </div>
 
       {/* Right side: Cart */}
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', backgroundColor: 'var(--color-bg)' }}>
+      <div className="card pos-cart" style={{ display: 'flex', flexDirection: 'column', backgroundColor: 'var(--color-bg)', minHeight: 0 }}>
         <h2 style={{ fontSize: '1.25rem', fontWeight: '700', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <ShoppingCart size={20} /> Carrinho
         </h2>
