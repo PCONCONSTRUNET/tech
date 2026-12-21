@@ -328,6 +328,13 @@ body {
     margin: 0;
   }
 
+  /* iOS dá zoom ao focar campos com fonte menor que 16px */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
   /* Todos os modais (overlay fixo com estilo inline): cabem na tela do celular,
      respeitam a barra do navegador (dvh) e a área segura do iPhone. */
   div[style*="position: fixed"][style*="display: flex"][style*="z-index"][style*="background-color: rgba(15, 23, 42"],
