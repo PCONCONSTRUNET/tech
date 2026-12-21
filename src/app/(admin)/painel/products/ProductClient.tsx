@@ -95,9 +95,15 @@ export default function ProductClient({
         } else {
           // iOS / navegadores sem BarcodeDetector: leitor em JavaScript (ZXing)
           const { BrowserMultiFormatReader } = await import('@zxing/browser')
-          const reader = new BrowserMultiFormatReader()
+          const { DecodeHintType, BarcodeFormat } = await import('@zxing/library')
+          const hints = new Map<any, any>()
+          hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+            BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.CODE_128
+          ])
+          hints.set(DecodeHintType.TRY_HARDER, true)
+          const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 80, delayBetweenScanSuccess: 500 })
           const c = await reader.decodeFromConstraints(
-            { video: { facingMode: { ideal: 'environment' } } },
+            { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] } as any },
             videoRef.current!,
             (result) => {
               if (result && !stop) { stop = true; c.stop(); handleCode(result.getText()) }
@@ -389,7 +395,11 @@ export default function ProductClient({
               <h2 style={{ fontSize: '1.25rem', fontWeight: '600' }}>Escanear código de barras</h2>
               <button onClick={() => setScanOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
             </div>
-            <video ref={videoRef} muted playsInline style={{ width: '100%', borderRadius: '8px', background: '#000', maxHeight: '300px' }} />
+            <div style={{ position: 'relative' }}>
+              <video ref={videoRef} muted playsInline style={{ width: '100%', borderRadius: '8px', background: '#000', maxHeight: '300px', objectFit: 'cover' }} />
+              <div style={{ position: 'absolute', left: '10%', right: '10%', top: '35%', bottom: '35%', border: '2px solid rgba(255,255,255,0.9)', borderRadius: '8px', pointerEvents: 'none' }} />
+            </div>
+            <p style={{ marginTop: '8px', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Deixe o código dentro da moldura, reto e bem iluminado. A leitura é automática.</p>
             <label className="btn btn-primary" style={{ marginTop: '12px', cursor: 'pointer', gap: '8px' }}>
               <ScanBarcode size={18} /> Tirar foto do código
               <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={e => { handlePhoto(e.target.files?.[0]); e.target.value = '' }} />
