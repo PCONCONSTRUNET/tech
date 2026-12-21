@@ -51,31 +51,47 @@ export default function ProductClient({
   useEffect(() => {
     if (!scanOpen) return
     let stream: MediaStream | null = null
+    let controls: { stop: () => void } | null = null
     let stop = false
     const Detector = (window as any).BarcodeDetector
-    if (!Detector || !navigator.mediaDevices?.getUserMedia) {
-      setScanMsg('Câmera não suportada neste navegador. Digite o código ou use um leitor USB.')
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setScanMsg('Câmera indisponível (precisa de HTTPS). Digite o código ou use um leitor USB.')
       return
     }
     ;(async () => {
       try {
-        const detector = new Detector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] })
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-        if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play() }
-        const tick = async () => {
-          if (stop) return
-          try {
-            const codes = videoRef.current ? await detector.detect(videoRef.current) : []
-            if (codes.length) { stop = true; handleCode(codes[0].rawValue); return }
-          } catch {}
-          setTimeout(tick, 300)
+        if (Detector) {
+          const detector = new Detector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] })
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+          if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play() }
+          const tick = async () => {
+            if (stop) return
+            try {
+              const codes = videoRef.current ? await detector.detect(videoRef.current) : []
+              if (codes.length) { stop = true; handleCode(codes[0].rawValue); return }
+            } catch {}
+            setTimeout(tick, 300)
+          }
+          tick()
+        } else {
+          // iOS / navegadores sem BarcodeDetector: leitor em JavaScript (ZXing)
+          const { BrowserMultiFormatReader } = await import('@zxing/browser')
+          const reader = new BrowserMultiFormatReader()
+          const c = await reader.decodeFromConstraints(
+            { video: { facingMode: { ideal: 'environment' } } },
+            videoRef.current!,
+            (result) => {
+              if (result && !stop) { stop = true; c.stop(); handleCode(result.getText()) }
+            }
+          )
+          controls = c
+          if (stop) c.stop()
         }
-        tick()
       } catch {
-        setScanMsg('Não foi possível acessar a câmera. Digite o código ou use um leitor USB.')
+        setScanMsg('Não foi possível acessar a câmera. Permita o acesso nas configurações do navegador, ou digite o código.')
       }
     })()
-    return () => { stop = true; stream?.getTracks().forEach(t => t.stop()) }
+    return () => { stop = true; controls?.stop(); stream?.getTracks().forEach(t => t.stop()) }
   }, [scanOpen])
   
   const filtered = safeProducts.filter(p => {
