@@ -328,6 +328,31 @@ body {
     margin: 0;
   }
 
+  /* Modais de cadastro (.modal-content) compactos no celular */
+  .modal-content { padding: 12px 12px 0; }
+  .modal-content h2 { font-size: 1.05rem !important; }
+  .modal-content form { gap: 10px !important; }
+  .modal-content label { margin-bottom: 4px !important; font-size: 0.8rem !important; }
+  .modal-content .input { padding: 8px 10px; min-height: 40px; }
+  .modal-content textarea.input { min-height: 64px; max-height: 120px; }
+  .modal-content .grid-responsive-2,
+  .modal-content .grid-responsive-3 {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .modal-content .grid-responsive-3 > :first-child { grid-column: 1 / -1; }
+  .modal-content .btn { padding: 10px 14px; }
+  /* Botão principal sempre visível no rodapé */
+  .modal-content form > button[type="submit"] {
+    position: sticky;
+    bottom: 0;
+    margin: 4px -12px 0 !important;
+    width: calc(100% + 24px);
+    border-radius: 0;
+    padding: 14px !important;
+    z-index: 2;
+  }
+
   /* iOS dá zoom ao focar campos com fonte menor que 16px */
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
   select,
